@@ -1,5 +1,5 @@
 use clap::Parser;
-use miette::{IntoDiagnostic, miette};
+use miette::{IntoDiagnostic, WrapErr, miette};
 use mq_tui::{App, ThemeName};
 use std::fs;
 use std::io::{self, IsTerminal, Read};
@@ -45,7 +45,11 @@ fn main() -> miette::Result<()> {
     let mut app = if !cli.file_paths.is_empty() {
         let mut files = Vec::with_capacity(cli.file_paths.len());
         for file_path in &cli.file_paths {
-            let content = fs::read_to_string(file_path).into_diagnostic()?;
+            let content = fs::read_to_string(file_path)
+                .into_diagnostic()
+                .wrap_err_with(|| {
+                    format!("Could not read Markdown file {}", file_path.display())
+                })?;
             let filename = file_path
                 .file_name()
                 .and_then(|n| n.to_str())
@@ -59,7 +63,10 @@ fn main() -> miette::Result<()> {
             return Err(miette!("--watch cannot be used when reading from stdin"));
         }
         let mut content = String::new();
-        io::stdin().read_to_string(&mut content).into_diagnostic()?;
+        io::stdin()
+            .read_to_string(&mut content)
+            .into_diagnostic()
+            .wrap_err("Could not read Markdown from standard input")?;
         App::with_file(content, "stdin".to_string())
     } else {
         return Err(miette!(
